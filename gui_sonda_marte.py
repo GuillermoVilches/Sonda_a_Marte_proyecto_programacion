@@ -21,8 +21,7 @@ def lanzar_dashboard(
     encontrar_tiempo_critico,
 ):
     """
-    Orquesta el dashboard interactivo único con RadioButtons para los 6 apartados,
-    Slider dinámico exclusivo del Apartado 6 y displays numéricos en unidades SI.
+    Lanza el dashboard interactivo con las diferentes visualizaciones.
     """
     # Ventana principal y reserva de espacio para widgets
     fig, ax = plt.subplots(figsize=(11.5, 6.5))
@@ -95,7 +94,6 @@ def lanzar_dashboard(
 
         texto = (
             f"v_target = {v_target:.1f} m/s  |  t_crit = {t_crit:.2f} s ({iters} iter., t0 = 60 s)\n"
-            "Significado físico: instante exacto en que el Ares-I alcanza la velocidad\n"
             "objetivo (340 m/s ≈ Mach 1, entrada en régimen supersónico)."
         )
         ax.text(
@@ -134,7 +132,6 @@ def lanzar_dashboard(
             ax.legend(loc="upper right")
             texto = (
                 f"m1 = {masas[0]:.2f} kg | m2 = {masas[1]:.2f} kg | m3 = {masas[2]:.2f} kg (cond(A) = {cond_A:.2f})\n"
-                "Significado físico: reparto óptimo de 50 000 kg de propelente que asegura\n"
                 "la estabilidad aerodinámica y los flujos másicos del lanzador."
             )
             ax.text(
@@ -168,7 +165,6 @@ def lanzar_dashboard(
             ax.legend(loc="lower right")
             texto = (
                 f"Pendiente θ1 = {theta_1:.2f} kPa/V ({theta_1 * 1e3:.0f} Pa/V) | Offset θ0 = {theta_0:.2f} kPa\n"
-                "Significado físico: relación lineal con error de cero despreciable para\n"
                 "monitorizar la presión dinámica durante el ascenso atmosférico."
             )
             ax.text(
@@ -205,7 +201,6 @@ def lanzar_dashboard(
             ax.legend(loc="lower right")
             texto = (
                 f"Altitud final h(120 s) = {h_vuelo[-1]:.1f} m ({h_vuelo[-1] / 1000:.2f} km)\n"
-                "Significado físico: reconstrucción posicional sin radar que confirma\n"
                 "la salida de la atmósfera densa (> 100 km) antes de los 2 minutos."
             )
             ax.text(
@@ -236,7 +231,6 @@ def lanzar_dashboard(
             ax.legend(loc="upper right")
             texto = (
                 f"rho(0 s) = {rho_vuelo[0]:.3f} kg/m^3 | rho(120 s) = {rho_vuelo[-1]:.3f} kg/m^3\n"
-                "Significado físico: la densidad decae bruscamente al ganar altitud,\n"
                 "disminuyendo las cargas y la resistencia aerodinámica (satura > 30 km)."
             )
             ax.text(
@@ -275,7 +269,6 @@ def lanzar_dashboard(
             ax.legend(loc="lower center")
             texto = (
                 f"a_max = {a_vuelo[idx_max]:.2f} m/s^2 ({a_vuelo[idx_max] / 9.81:.2f} g) en t = {t_vuelo[idx_max]:.0f} s\n"
-                "Significado físico: carga inercial máxima sobre la estructura y la sonda\n"
                 "científica; permanece por debajo del límite estructural seguro (~4 g)."
             )
             ax.text(
@@ -306,26 +299,21 @@ def lanzar_dashboard(
 
 
 if __name__ == "__main__":
-    # Permite ejecutar directamente este archivo si Sonda_marte.py está en la misma carpeta
     import Sonda_marte as sm
 
-    masas, cond_A = sm.resolver_balance_masas()
-    theta_1, theta_0 = sm.calibrar_sensor(sm.V_sensor, sm.P_sensor)
-    h_vuelo = sm.calcular_altitud(sm.t_vuelo, sm.v_vuelo)
-    rho_vuelo = sm.estimar_densidad(h_vuelo, sm.altitudes_tab, sm.densidades_tab)
-    a_vuelo = sm.calcular_aceleracion(sm.t_vuelo, sm.v_vuelo)
+    res = sm.ejecutar_calculos()
 
     lanzar_dashboard(
         V_sensor=sm.V_sensor,
         P_sensor=sm.P_sensor,
         t_vuelo=sm.t_vuelo,
-        masas=masas,
-        cond_A=cond_A,
-        theta_1=theta_1,
-        theta_0=theta_0,
-        h_vuelo=h_vuelo,
-        rho_vuelo=rho_vuelo,
-        a_vuelo=a_vuelo,
+        masas=res["masas"],
+        cond_A=res["cond_A"],
+        theta_1=res["theta_1"],
+        theta_0=res["theta_0"],
+        h_vuelo=res["h_vuelo"],
+        rho_vuelo=res["rho_vuelo"],
+        a_vuelo=res["a_vuelo"],
         velocidad_teorica=sm.velocidad_teorica,
         encontrar_tiempo_critico=sm.encontrar_tiempo_critico,
     )

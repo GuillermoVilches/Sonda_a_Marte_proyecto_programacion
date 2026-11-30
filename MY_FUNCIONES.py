@@ -271,7 +271,75 @@ def my_integracion_numerica(f, a, b, N=1000, q=1):
     else:
         raise ValueError("El grado q debe ser 0, 1 o 2.")
 
+# ---------------------------------------------------------------------------
+# FUNCIONES VECTORIZADAS PARA LOS 6 APARTADOS
+# ---------------------------------------------------------------------------
 
+def my_trapecio_acumulado(t, y):
+    """Integración acumulada vectorizada por regla del trapecio sobre arrays (t, y)."""
+    t = np.asarray(t, dtype=float)
+    y = np.asarray(y, dtype=float)
+    dt = np.diff(t)
+    areas = 0.5 * (y[:-1] + y[1:]) * dt
+    return np.concatenate(([0.0], np.cumsum(areas)))
+
+
+def my_simpson_datos(t, y):
+    """Integración total vectorizada por Simpson 1/3 compuesto sobre malla uniforme."""
+    t = np.asarray(t, dtype=float)
+    y = np.asarray(y, dtype=float)
+    n_sub = len(t) - 1
+    if n_sub < 2 or n_sub % 2 != 0:
+        raise ValueError("Simpson requiere un número par de subintervalos (len(t) impar).")
+    h = t[1] - t[0]
+    if not np.allclose(np.diff(t), h):
+        raise ValueError("Simpson sobre datos requiere paso temporal uniforme.")
+    return (h / 3.0) * (
+        y[0] + 4.0 * np.sum(y[1:-1:2]) + 2.0 * np.sum(y[2:-2:2]) + y[-1]
+    )
+
+
+def my_interpolacion_1D_vec(x, y, xp):
+    """Interpolación lineal 1D vectorizada (ordena nodos sin bucles for)."""
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    orden = np.argsort(x)
+    return np.interp(xp, x[orden], y[orden])
+
+
+def my_diferencias_finitas(t, y):
+    """
+    Derivada numérica vectorizada de 2.º orden sin errores de índice ni en extremos:
+    - Puntos interiores: diferencias centrales.
+    - Extremo inicial y final: diferencias adelantada y atrasada de 2.º orden.
+    """
+    t = np.asarray(t, dtype=float)
+    y = np.asarray(y, dtype=float)
+    if len(t) < 3:
+        raise ValueError("Se requieren al menos 3 puntos para diferencias finitas de 2.º orden.")
+    if np.allclose(np.diff(t), t[1] - t[0]):
+        h = t[1] - t[0]
+        dy = np.empty_like(y)
+        dy[1:-1] = (y[2:] - y[:-2]) / (2.0 * h)
+        dy[0] = (-3.0 * y[0] + 4.0 * y[1] - y[2]) / (2.0 * h)
+        dy[-1] = (3.0 * y[-1] - 4.0 * y[-2] + y[-3]) / (2.0 * h)
+        return dy
+    return np.gradient(y, t, edge_order=2)
+
+
+def my_newton_raphson(f, df, x0, tol=1e-8, max_iter=50):
+    """Búsqueda de raíz f(x) = 0 mediante Newton-Raphson. Devuelve (raíz, iteraciones)."""
+    x = float(x0)
+    for iteracion in range(1, max_iter + 1):
+        fx = f(x)
+        dfx = df(x)
+        if abs(dfx) < 1e-12:
+            raise ValueError("Derivada casi nula: Newton-Raphson no puede continuar.")
+        x_nuevo = x - fx / dfx
+        if abs(x_nuevo - x) < tol:
+            return x_nuevo, iteracion
+        x = x_nuevo
+    raise RuntimeError(f"Newton-Raphson no convergió en {max_iter} iteraciones.")
 # ---------------------------------------------------------------------------
 # VERIFICACIÓN DE TODAS LAS FUNCIONES
 # ---------------------------------------------------------------------------
