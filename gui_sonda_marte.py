@@ -1,319 +1,232 @@
-# 
-# gui_sonda_marte.py - Interfaz Gráfica Interactiva (Dashboard Ares-I)
-# 
-import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.widgets import RadioButtons, Slider
+import MY_FUNCIONES as mf
+
+# Fuentes grandes para que los números de los ejes se lean bien en las diapositivas
+plt.rcParams.update({
+    "font.size": 12,
+    "axes.titlesize": 14,
+    "axes.labelsize": 13,
+    "xtick.labelsize": 13,
+    "ytick.labelsize": 13,
+    "legend.fontsize": 11,
+})
+
+ESTILO_CAJA = {
+    "boxstyle": "round,pad=0.5",
+    "facecolor": "#fffdf2",
+    "edgecolor": "#5c6b73",
+    "alpha": 0.95,
+}
 
 
-def lanzar_dashboard(
-    V_sensor,
-    P_sensor,
-    t_vuelo,
-    masas,
-    cond_A,
-    theta_1,
-    theta_0,
-    h_vuelo,
-    rho_vuelo,
-    a_vuelo,
-    velocidad_teorica,
-    encontrar_tiempo_critico,
-):
-    """
-    Lanza el dashboard interactivo con las diferentes visualizaciones.
-    """
-    # Ventana principal y reserva de espacio para widgets
-    fig, ax = plt.subplots(figsize=(11.5, 6.5))
-    if fig.canvas.manager is not None:
-        fig.canvas.manager.set_window_title(
-            "Dashboard Telemetría Ares-I - Misión Marte"
-        )
-    plt.subplots_adjust(left=0.30, bottom=0.20, right=0.95, top=0.90)
+def configurar_ejes(ax, titulo, xlabel, ylabel):
+    ax.set_title(titulo, fontsize=14, fontweight="bold", pad=10)
+    ax.set_xlabel(xlabel, fontsize=13, fontweight="bold")
+    ax.set_ylabel(ylabel, fontsize=13, fontweight="bold")
+    ax.tick_params(axis="both", labelsize=13)
+    ax.grid(True, linestyle="--", alpha=0.6)
 
-    opciones = [
-        "1. Balance de Masas",
-        "2. Calibración Pitot",
-        "3. Trayectoria h(t)",
-        "4. Densidad rho(t)",
-        "5. Aceleración a(t)",
-        "6. Instante Crítico",
-    ]
 
-    ax_radio = plt.axes([0.02, 0.34, 0.23, 0.48], facecolor="#f4f6f8")
-    radio = RadioButtons(ax_radio, opciones, active=0)
-
-    ax_slider = plt.axes([0.30, 0.06, 0.65, 0.04], facecolor="#e8eef5")
-    slider_v = Slider(
-        ax_slider,
-        "v_target [m/s]",
-        300.0,
-        1000.0,
-        valinit=340.0,
-        valstep=1.0,
+def poner_caja_texto(ax, texto, x=0.02, y=0.96, alineacion="left"):
+    ax.text(
+        x, y, texto,
+        transform=ax.transAxes,
+        va="top", ha=alineacion,
+        fontsize=10.2,
+        bbox=ESTILO_CAJA,
     )
 
-    estilo_caja = dict(
-        boxstyle="round,pad=0.5",
-        facecolor="#f8f9fa",
-        edgecolor="#2c3e50",
-        alpha=0.92,
+
+def dibujar_masas(ax, res):
+    m_my = res["masas_my"]
+    m_np = res["masas_np"]
+    dif = mf.MY_error_maximo(m_my, m_np)
+
+    nombres = ["Tanque 1 (m1)", "Tanque 2 (m2)", "Tanque 3 (m3)"]
+    colores = ["#1f77b4", "#2ca02c", "#ff7f0e"]
+
+    barras = ax.bar(nombres, m_my, color=colores, edgecolor="black", width=0.52)
+    ax.bar_label(barras, fmt="%.1f kg", padding=5, fontsize=12, fontweight="bold")
+    ax.set_ylim(0, mf.MY_maximo(m_my) * 1.54)
+
+    configurar_ejes(ax, "1. Balance de Masas (MY_gauss vs np.linalg.solve)", "Depósitos 1ª Etapa", "Masa [kg]")
+    ax.grid(axis="x", visible=False)
+
+    texto = (
+        f"MY_gauss:       m1={m_my[0]:.2f} | m2={m_my[1]:.2f} | m3={m_my[2]:.2f} kg\n"
+        f"Normal (NumPy): m1={m_np[0]:.2f} | m2={m_np[1]:.2f} | m3={m_np[2]:.2f} kg  (Dif.={dif:.1e})\n"
+        f"Masa total = {mf.MY_suma(m_my):.1f} kg | Reparto positivo y equilibrado del propelente."
     )
+    poner_caja_texto(ax, texto)
 
-    def dibujar_apartado_6(v_target):
-        ax.clear()
-        t_crit, iters = encontrar_tiempo_critico(v_target)
-        t_fino = np.linspace(0.0, 120.0, 400)
-        v_fino = velocidad_teorica(t_fino)
 
-        ax.plot(
-            t_fino, v_fino, color="#1f77b4", lw=2, label="Velocidad teórica $v(t)$"
-        )
-        ax.axhline(
-            v_target,
-            color="#7f8c8d",
-            ls="--",
-            lw=1.2,
-            label=f"Velocidad diana $v_{{target}} = {v_target:.0f}$ m/s",
-        )
-        ax.axvline(t_crit, color="#d62728", ls=":", lw=1.2)
-        ax.scatter(
-            [t_crit],
-            [v_target],
-            color="#d62728",
-            s=70,
-            zorder=5,
-            label=f"Raíz: $t_{{crit}} = {t_crit:.2f}$ s",
-        )
+def dibujar_regresion(ax, res):
+    V = res["V_sensor"]
+    P = res["P_sensor"]
+    dif = mf.MY_error_maximo(res["p_fit_my"], res["p_fit_np"])
 
-        ax.set_title("Apartado 6: Instante Crítico de Vuelo (Newton-Raphson)")
-        ax.set_xlabel("Tiempo de vuelo $t$ [s]")
-        ax.set_ylabel("Velocidad $v(t)$ [m/s]")
-        ax.grid(True, linestyle="--", alpha=0.4)
-        ax.legend(loc="lower right")
+    ax.scatter(V, P, color="#d62728", s=75, zorder=4, label="Datos laboratorio")
+    ax.plot(V, res["p_fit_my"], color="#1f77b4", lw=2.8, label="MY_regresion_lineal")
+    ax.plot(V, res["p_fit_np"], color="#111111", lw=1.6, linestyle="--", label="Normal (np.polyfit)")
 
-        texto = (
-            f"v_target = {v_target:.1f} m/s  |  t_crit = {t_crit:.2f} s ({iters} iter., t0 = 60 s)\n"
-            "objetivo (340 m/s ≈ Mach 1, entrada en régimen supersónico)."
-        )
-        ax.text(
-            0.03,
-            0.95,
-            texto,
-            transform=ax.transAxes,
-            va="top",
-            fontsize=9.5,
-            bbox=estilo_caja,
-        )
-        fig.canvas.draw_idle()
+    configurar_ejes(ax, "2. Calibración Tubo Pitot (MY vs np.polyfit)", "Voltaje V [V]", "Presión P [kPa]")
+    ax.legend(loc="lower right")
 
-    def actualizar_vista(modo):
-        ax.clear()
-        es_apartado_6 = modo == opciones[5]
+    texto = (
+        f"MY_regresion:   P = {res['pend_my']:.4f}·V {res['ord_my']:+.4f}  (R² = {res['r2_my']:.6f})\n"
+        f"Normal (NumPy): P = {res['pend_np']:.4f}·V {res['ord_np']:+.4f}  (Dif. máx = {dif:.1e})\n"
+        "Sentido físico: Linealidad casi perfecta (R² ≈ 1), sensor fiable para vuelo."
+    )
+    poner_caja_texto(ax, texto)
+
+
+def dibujar_altitud(ax, res):
+    t = res["t_my"]
+    h_km_my = [h / 1000.0 for h in res["h_my"]]
+    h_km_np = [float(h) / 1000.0 for h in res["h_np"]]
+    dif = mf.MY_error_maximo(res["h_my"], res["h_np"])
+
+    ax.plot(t, h_km_my, color="#2ca02c", lw=3.0, label="MY_trapecio_acumulado")
+    ax.plot(t, h_km_np, color="#111111", lw=1.6, linestyle="--", label="Normal (NumPy trapezoid)")
+    ax.fill_between(t, h_km_my, color="#2ca02c", alpha=0.14)
+    ax.axhline(30.0, color="gray", linestyle=":", lw=1.6, label="Límite tabla atmosférica (30 km)")
+
+    configurar_ejes(ax, "3. Trayectoria h(t) (MY_trapecio vs NumPy)", "Tiempo t [s]", "Altitud h [km]")
+    ax.legend(loc="lower right")
+
+    texto = (
+        f"MY_trapecio (120 s):  {res['h_my'][-1]:,.2f} m ({h_km_my[-1]:.2f} km)\n"
+        f"Normal NumPy (120 s): {float(res['h_np'][-1]):,.2f} m (Dif. máx = {dif:.1e} m)\n"
+        "Sentido físico: Supera los 100 km (línea de Kármán) en 2 minutos."
+    )
+    poner_caja_texto(ax, texto)
+
+
+def dibujar_densidad(ax, res):
+    t = res["t_my"]
+    rho_my = res["rho_my"]
+    rho_np = res["rho_np"]
+    dif = mf.MY_error_maximo(rho_my, rho_np)
+
+    indice_30km = 0
+    for i in range(len(res["h_my"])):
+        if res["h_my"][i] >= 30000.0:
+            indice_30km = i
+            break
+    t_30km = t[indice_30km]
+
+    ax.plot(t, rho_my, color="#9467bd", lw=3.0, label="MY_interpolacion_lineal")
+    ax.plot(t, rho_np, color="#111111", lw=1.6, linestyle="--", label="Normal (np.interp)")
+    ax.axvline(t_30km, color="#d62728", linestyle=":", lw=1.8, label=f"h = 30 km (t ≈ {t_30km:.0f} s)")
+
+    configurar_ejes(ax, "4. Densidad Atmosférica ρ(t) (MY vs np.interp)", "Tiempo t [s]", "Densidad ρ [kg/m³]")
+    ax.legend(loc="center right")
+
+    texto = (
+        f"MY_interp:  ρ(0 s)={rho_my[0]:.3f} → ρ(30 km)={rho_my[-1]:.3f} kg/m³\n"
+        f"Normal np:  ρ(0 s)={float(rho_np[0]):.3f} → ρ(30 km)={float(rho_np[-1]):.3f}  (Dif.={dif:.1e})\n"
+        f"Acotado al límite de tabla desde t ≈ {t_30km:.0f} s para evitar densidades negativas."
+    )
+    poner_caja_texto(ax, texto, x=0.98, y=0.96, alineacion="right")
+
+
+def dibujar_aceleracion(ax, res):
+    t = res["t_my"]
+    a_my = res["a_my"]
+    a_np = res["a_np"]
+    dif = mf.MY_error_maximo(a_my, a_np)
+
+    idx_max = mf.MY_argmax(a_my)
+    a_max_my = a_my[idx_max]
+    a_max_np = float(a_np[idx_max])
+    t_max = t[idx_max]
+
+    ax.plot(t, a_my, color="#ff7f0e", lw=3.0, label="MY_derivacion_finitas")
+    ax.plot(t, a_np, color="#111111", lw=1.6, linestyle="--", label="Normal (np.gradient)")
+    ax.scatter([t_max], [a_max_my], color="#d62728", s=80, zorder=4, label=f"Máximo ({a_max_my:.2f} m/s²)")
+    ax.set_ylim(0, a_max_my * 1.48)
+
+    configurar_ejes(ax, "5. Aceleración Estructural a(t) (MY vs np.gradient)", "Tiempo t [s]", "Aceleración a [m/s²]")
+    ax.legend(loc="upper right")
+
+    texto = (
+        f"MY_derivación: a_max = {a_max_my:.4f} m/s² ({a_max_my / res['g']:.2f} g) en t = {t_max:.0f} s\n"
+        f"Normal NumPy:  a_max = {a_max_np:.4f} m/s²  (Dif. máx = {dif:.1e} m/s²)\n"
+        "Sentido físico: Carga axial de ~3.2 g, segura para la estructura de la sonda."
+    )
+    poner_caja_texto(ax, texto)
+
+
+def dibujar_mach(ax, res, v_target):
+    t_fino = mf.MY_linspace(0.0, 120.0, 500)
+    v_fino = [res["velocidad_teorica"](ti) for ti in t_fino]
+
+    t_crit_my, iters = res["calcular_t_crit_MY"](v_target)
+    t_crit_np = res["calcular_t_crit_normal"](v_target)
+    dif = mf.MY_error_maximo(t_crit_my, t_crit_np)
+
+    ax.plot(t_fino, v_fino, color="#1f77b4", lw=2.5, label="Velocidad teórica v(t)")
+    ax.axhline(v_target, color="#d62728", linestyle="--", lw=1.5, label=f"v_target = {v_target:.0f} m/s")
+    ax.axvline(t_crit_my, color="#2ca02c", linestyle=":", lw=1.9, label=f"t_crit = {t_crit_my:.2f} s")
+    ax.scatter([t_crit_my], [v_target], color="#d62728", s=90, zorder=5)
+
+    configurar_ejes(ax, "6. Instante Crítico (MY_newton_raphson vs Normal)", "Tiempo t [s]", "Velocidad v [m/s]")
+    ax.legend(loc="lower right")
+
+    mach = v_target / 340.0
+    texto = (
+        f"Objetivo: v = {v_target:.0f} m/s (≈ Mach {mach:.2f})\n"
+        f"MY_newton_raphson: t = {t_crit_my:.5f} s ({iters} iter. desde t0=60 s)\n"
+        f"Normal (analítico): t = {t_crit_np:.5f} s  (Dif. = {dif:.1e} s)"
+    )
+    poner_caja_texto(ax, texto)
+
+
+def lanzar_dashboard(resultados):
+    """Abre la interfaz interactiva con menú lateral y deslizador para el Apartado 6."""
+    fig, ax = plt.subplots(figsize=(12.6, 7.0))
+    fig.canvas.manager.set_window_title("Dashboard Telemetría - Misión Sonda a Marte (Ares-I)")
+    fig.subplots_adjust(left=0.28, bottom=0.19, right=0.96, top=0.90)
+
+    vistas = {
+        "1. Balance Masas": dibujar_masas,
+        "2. Calibración Pitot": dibujar_regresion,
+        "3. Trayectoria h(t)": dibujar_altitud,
+        "4. Densidad ρ(t)": dibujar_densidad,
+        "5. Aceleración a(t)": dibujar_aceleracion,
+        "6. Mach Objetivo": None,
+    }
+
+    ax_radio = fig.add_axes([0.02, 0.28, 0.21, 0.50], facecolor="#f2f5f9")
+    ax_radio.set_title("Apartados Misión", fontsize=12, fontweight="bold", pad=8)
+    radio = RadioButtons(ax_radio, list(vistas.keys()), active=0)
+
+    ax_slider = fig.add_axes([0.32, 0.05, 0.58, 0.045], facecolor="#e9eff6")
+    slider_v = Slider(ax_slider, "v_target [m/s]", 300.0, 1000.0, valinit=340.0, valstep=1.0)
+    slider_v.label.set_fontsize(12)
+    slider_v.valtext.set_fontsize(12)
+
+    def cambiar_vista(nombre_vista):
+        es_apartado_6 = (nombre_vista == "6. Mach Objetivo")
         ax_slider.set_visible(es_apartado_6)
-        slider_v.set_active(es_apartado_6)
+        slider_v.active = es_apartado_6
 
-        if modo == opciones[0]:
-            tanques = ["Tanque 1 ($m_1$)", "Tanque 2 ($m_2$)", "Tanque 3 ($m_3$)"]
-            ax.bar(
-                tanques,
-                masas,
-                color=["#1f77b4", "#2ca02c", "#ff7f0e"],
-                edgecolor="black",
-                label="Masa de propelente [kg]",
-            )
-            ax.set_ylim(0, float(np.max(masas)) * 1.35)
-            ax.set_title(
-                r"Apartado 1: Balance de Masas de Propelente ($A\vec{x}=\vec{b}$)"
-            )
-            ax.set_xlabel("Depósitos de la primera etapa")
-            ax.set_ylabel("Masa [kg]")
-            ax.grid(True, axis="y", linestyle="--", alpha=0.4)
-            ax.legend(loc="upper right")
-            texto = (
-                f"m1 = {masas[0]:.2f} kg | m2 = {masas[1]:.2f} kg | m3 = {masas[2]:.2f} kg (cond(A) = {cond_A:.2f})\n"
-                "la estabilidad aerodinámica y los flujos másicos del lanzador."
-            )
-            ax.text(
-                0.03,
-                0.95,
-                texto,
-                transform=ax.transAxes,
-                va="top",
-                fontsize=9.5,
-                bbox=estilo_caja,
-            )
-
-        elif modo == opciones[1]:
-            V_grid = np.linspace(V_sensor.min(), V_sensor.max(), 200)
-            P_fit = theta_1 * V_grid + theta_0
-            ax.scatter(
-                V_sensor, P_sensor, color="black", zorder=5, label="Datos de laboratorio"
-            )
-            ax.plot(
-                V_grid,
-                P_fit,
-                "--",
-                color="#d62728",
-                lw=2,
-                label=f"Ajuste lineal: $P(V) = {theta_1:.2f}V {theta_0:+.2f}$",
-            )
-            ax.set_title("Apartado 2: Calibración del Sensor de Presión Dinámica")
-            ax.set_xlabel("Voltaje del transductor $V$ [V]")
-            ax.set_ylabel("Presión dinámica $P$ [kPa]")
-            ax.grid(True, linestyle="--", alpha=0.4)
-            ax.legend(loc="lower right")
-            texto = (
-                f"Pendiente θ1 = {theta_1:.2f} kPa/V ({theta_1 * 1e3:.0f} Pa/V) | Offset θ0 = {theta_0:.2f} kPa\n"
-                "monitorizar la presión dinámica durante el ascenso atmosférico."
-            )
-            ax.text(
-                0.03,
-                0.95,
-                texto,
-                transform=ax.transAxes,
-                va="top",
-                fontsize=9.5,
-                bbox=estilo_caja,
-            )
-
-        elif modo == opciones[2]:
-            ax.plot(
-                t_vuelo,
-                h_vuelo,
-                color="#1f77b4",
-                lw=2,
-                label="Altitud reconstruida $h(t)$",
-            )
-            ax.axhline(
-                100000.0,
-                color="#7f8c8d",
-                ls="--",
-                lw=1.1,
-                label="Línea de Kármán (100 km)",
-            )
-            ax.set_title(
-                "Apartado 3: Reconstrucción de la Trayectoria (Trapecio Acumulado)"
-            )
-            ax.set_xlabel("Tiempo de vuelo $t$ [s]")
-            ax.set_ylabel("Altitud $h(t)$ [m]")
-            ax.grid(True, linestyle="--", alpha=0.4)
-            ax.legend(loc="lower right")
-            texto = (
-                f"Altitud final h(120 s) = {h_vuelo[-1]:.1f} m ({h_vuelo[-1] / 1000:.2f} km)\n"
-                "la salida de la atmósfera densa (> 100 km) antes de los 2 minutos."
-            )
-            ax.text(
-                0.03,
-                0.95,
-                texto,
-                transform=ax.transAxes,
-                va="top",
-                fontsize=9.5,
-                bbox=estilo_caja,
-            )
-
-        elif modo == opciones[3]:
-            ax.plot(
-                t_vuelo,
-                rho_vuelo,
-                color="#2ca02c",
-                lw=2,
-                label=r"Densidad estimada $\rho(t)$",
-            )
-            ax.set_ylim(-0.05, float(np.max(rho_vuelo)) * 1.15)
-            ax.set_title(
-                "Apartado 4: Estimación de la Densidad Atmosférica (Interpolación 1D)"
-            )
-            ax.set_xlabel("Tiempo de vuelo $t$ [s]")
-            ax.set_ylabel(r"Densidad atmosférica $\rho$ [kg/m$^3$]")
-            ax.grid(True, linestyle="--", alpha=0.4)
-            ax.legend(loc="upper right")
-            texto = (
-                f"rho(0 s) = {rho_vuelo[0]:.3f} kg/m^3 | rho(120 s) = {rho_vuelo[-1]:.3f} kg/m^3\n"
-                "disminuyendo las cargas y la resistencia aerodinámica (satura > 30 km)."
-            )
-            ax.text(
-                0.97,
-                0.76,
-                texto,
-                transform=ax.transAxes,
-                ha="right",
-                va="top",
-                fontsize=9.5,
-                bbox=estilo_caja,
-            )
-
-        elif modo == opciones[4]:
-            idx_max = int(np.argmax(a_vuelo))
-            ax.plot(
-                t_vuelo,
-                a_vuelo,
-                color="#ff7f0e",
-                lw=2,
-                label="Aceleración axial $a(t)$",
-            )
-            ax.scatter(
-                [t_vuelo[idx_max]],
-                [a_vuelo[idx_max]],
-                color="#d62728",
-                s=60,
-                zorder=5,
-                label=f"Máximo: {a_vuelo[idx_max]:.2f} m/s$^2$ en $t = {t_vuelo[idx_max]:.0f}$ s",
-            )
-            ax.set_ylim(0, float(np.max(a_vuelo)) * 1.35)
-            ax.set_title("Apartado 5: Aceleración Estructural (Diferencias Finitas)")
-            ax.set_xlabel("Tiempo de vuelo $t$ [s]")
-            ax.set_ylabel("Aceleración axial $a(t)$ [m/s$^2$]")
-            ax.grid(True, linestyle="--", alpha=0.4)
-            ax.legend(loc="lower center")
-            texto = (
-                f"a_max = {a_vuelo[idx_max]:.2f} m/s^2 ({a_vuelo[idx_max] / 9.81:.2f} g) en t = {t_vuelo[idx_max]:.0f} s\n"
-                "científica; permanece por debajo del límite estructural seguro (~4 g)."
-            )
-            ax.text(
-                0.03,
-                0.95,
-                texto,
-                transform=ax.transAxes,
-                va="top",
-                fontsize=9.5,
-                bbox=estilo_caja,
-            )
-
-        elif modo == opciones[5]:
-            dibujar_apartado_6(slider_v.val)
-            return
-
+        ax.clear()
+        if es_apartado_6:
+            dibujar_mach(ax, resultados, slider_v.val)
+        else:
+            vistas[nombre_vista](ax, resultados)
         fig.canvas.draw_idle()
 
-    radio.on_clicked(actualizar_vista)
-    slider_v.on_changed(
-        lambda val: dibujar_apartado_6(val)
-        if radio.value_selected == opciones[5]
-        else None
-    )
+    def mover_slider(nuevo_valor):
+        if radio.value_selected == "6. Mach Objetivo":
+            ax.clear()
+            dibujar_mach(ax, resultados, nuevo_valor)
+            fig.canvas.draw_idle()
 
-    actualizar_vista(opciones[0])
+    radio.on_clicked(cambiar_vista)
+    slider_v.on_changed(mover_slider)
+
+    cambiar_vista("1. Balance Masas")
     plt.show()
-
-
-if __name__ == "__main__":
-    import Sonda_marte as sm
-
-    res = sm.ejecutar_calculos()
-
-    lanzar_dashboard(
-        V_sensor=sm.V_sensor,
-        P_sensor=sm.P_sensor,
-        t_vuelo=sm.t_vuelo,
-        masas=res["masas"],
-        cond_A=res["cond_A"],
-        theta_1=res["theta_1"],
-        theta_0=res["theta_0"],
-        h_vuelo=res["h_vuelo"],
-        rho_vuelo=res["rho_vuelo"],
-        a_vuelo=res["a_vuelo"],
-        velocidad_teorica=sm.velocidad_teorica,
-        encontrar_tiempo_critico=sm.encontrar_tiempo_critico,
-    )
