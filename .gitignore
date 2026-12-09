@@ -1,0 +1,15 @@
+# Archivos compilados de Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Configuración local de VS Code
+.vscode/
+
+# Entornos virtuales
+venv/
+.venv/
+
+# Archivos ocultos del sistema operativo
+.DS_Store
+Thumbs.db
