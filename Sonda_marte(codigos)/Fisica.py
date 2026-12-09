@@ -3,7 +3,7 @@ import numpy as np
 import MY_FUNCIONES as mf
 
 # =============================================================================
-# DATOS DEL ENUNCIADO (MISIÓN SONDA A MARTE - LANZADOR ARES-I)
+# DATOS DEL ENUNCIADO 
 # =============================================================================
 G_GRAVEDAD = 9.81  # [m/s^2]
 

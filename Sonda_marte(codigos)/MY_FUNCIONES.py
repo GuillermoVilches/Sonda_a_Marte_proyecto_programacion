@@ -1,5 +1,5 @@
 # =============================================================================
-# 1. UTILIDADES BÁSICAS (Equivalentes propios a funciones de NumPy)
+# 1. UTILIDADES BÁSICAS 
 # =============================================================================
 
 def MY_linspace(inicio, fin, n):
@@ -70,7 +70,7 @@ def MY_error_maximo(a, b):
 
 
 # =============================================================================
-# 2. MÉTODOS NUMÉRICOS DEL PROYECTO (Sin usar NumPy)
+# 2. MÉTODOS NUMÉRICOS DEL PROYECTO 
 # =============================================================================
 
 def MY_gauss(A, b):

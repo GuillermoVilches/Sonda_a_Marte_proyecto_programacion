@@ -17,7 +17,7 @@ def verificar_todo():
     pruebas = []
 
     # -------------------------------------------------------------------------
-    # BLOQUE A: UTILIDADES BÁSICAS REIMPLEMENTADAS DE NUMPY
+    # UTILIDADES BÁSICAS REIMPLEMENTADAS DE NUMPY
     # -------------------------------------------------------------------------
     datos_prueba = [2.5, -1.0, 8.4, 3.2, 8.4, 0.5]
     datos_b = [1.0, 2.0, -0.5, 4.0, 1.5, 3.0]
@@ -38,7 +38,7 @@ def verificar_todo():
     ))
 
     # -------------------------------------------------------------------------
-    # BLOQUE B: LOS 6 APARTADOS DE LA SONDA A MARTE (MY_FUNCIONES vs NORMAL)
+    # LOS 6 APARTADOS DE LA SONDA A MARTE (MY_FUNCIONES vs NORMAL)
     # -------------------------------------------------------------------------
     res = fis.ejecutar_analisis_mision()
 
